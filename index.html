@@ -59,6 +59,7 @@
         <span><span class="sample"></span> Outside work <span class="day">+1</span> Next day <span class="day">−1</span> Previous day</span>
         <a href="#inspector">Explore a week <span aria-hidden="true">↓</span></a>
       </div>
+      <div class="line" id="committed" hidden><span id="pinCount"></span><button class="link" id="clearPins">Release all pins</button></div>
       <span id="exported" role="status"></span>
     </section>
     <section id="inspector" aria-label="Inspect other start times">
@@ -69,7 +70,7 @@
         </div>
         <button class="link" id="resetTime">Back to plan</button>
       </div>
-      <p class="meta">Drag the time marker to try another start. Your schedule and exports stay unchanged.</p>
+      <p class="meta">Try a start time. Pin it to keep that week and rebalance the rest of the rotation.</p>
       <div class="explore">
         <div class="line">
           <strong id="trial"></strong>
@@ -82,6 +83,11 @@
         </div>
         <div class="legend key"><span class="dot inside"></span>Within work <span class="dot outside"></span>Outside work <span class="dot blocked"></span>Excluded for team</div>
         <div id="details"></div>
+        <div id="impact">
+          <div><h3 id="testTitle">What if this week moves?</h3><p id="beforePin"></p></div>
+          <div class="pinActions"><button id="unpin" class="link" hidden>Release week</button><button id="pin" class="dark">Pin &amp; rebalance</button></div>
+        </div>
+        <p id="pinNote" role="status"></p>
       </div>
     </section>
     <footer>
@@ -102,7 +108,7 @@
       <label>Earliest <input type="time" id="early" required></label>
       <label>Finish by <input type="time" id="late" required></label>
     </div>
-    <p>These limits apply in each person’s local time. Work hours below are preferences, repeated daily including weekends.</p>
+    <p>These limits apply in each person’s local time. Calculating a new plan clears pins. Work hours below are preferences, repeated daily including weekends.</p>
     <div class="line"><h3>Team</h3><button class="link" id="add" type="button">+ Add person</button></div>
     <datalist id="zones"></datalist><div id="people"></div>
     <p id="error" role="alert" hidden></p>
@@ -114,11 +120,11 @@
   <h3>Count minutes, not time zones</h3>
   <p>For each weekly UTC date we test all 48 half-hour starts. The browser converts every elapsed meeting minute to each person’s local time, including clock changes. With protection on, a meeting must fit inside everyone’s hard limits.</p>
   <h3>Who gives up the most time?</h3>
-  <p>We add up each person’s minutes outside work over the whole series. We minimize the largest of those totals, then the team sum, then the sum of squared totals. Fixed UTC keeps one universal start time. Rotation can move the call each week.</p>
+  <p>We add up each person’s minutes outside work over the whole series. We minimize the largest of those totals, then the team sum, then the sum of squared totals. Fixed UTC keeps one universal start time. Rotation can move the call each week. Pinning a week fixes its UTC start for rotation only. Fixed UTC remains the original benchmark.</p>
   <h3>How good is this plan?</h3>
   <p id="proof"></p>
   <h3>Before you send an invite</h3>
-  <p>A minute at night counts the same as a minute after work. Review the local dates and ask your team. The planner does not check availability or holidays. Each calendar export contains separate events without attendees. The CSV includes names, zones and meeting times.</p>
+  <p>A minute at night counts the same as a minute after work. After you pin a meeting, the rotation export includes every pinned time. Review the local dates and ask your team. The planner does not check availability or holidays. Each calendar export contains separate events without attendees. The CSV includes names, zones and meeting times.</p>
 </dialog>
 </body>
 </html>

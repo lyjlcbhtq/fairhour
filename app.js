@@ -26,7 +26,7 @@
     return example;
   }
 
-  let result, week, mode, starts;
+  let result, week, mode, starts, session;
   function selected() { return result[mode].slots[week]; }
 
   /** The open clock face has one tick for each possible half-hour start. */
@@ -66,13 +66,14 @@
     const extra = changes.filter(c => c.amount < 0).sort((a, b) => a.amount - b.amount);
     const gain = saved.length ? saved[0].name + ' saves ' + saved[0].amount + ' min.' : '';
     const cost = extra.length ? ' ' + extra[0].name + ' takes on ' + (-extra[0].amount) + ' more.' : '';
-    put('trade', saved.length ? gain + cost : (fixed.max ? 'The two plans give each person the same total.' :
+    put('trade', saved.length ? gain + cost : extra.length ? cost.trim() + ' Check your pinned weeks.' : (fixed.max ? 'The two plans give each person the same total.' :
       'The fixed time already fits everyone’s work hours.'));
     put('certainty', exact ? 'Why ' + rotation.max + ' min? ↗' : 'Within ' + gap + ' min ↗');
     const bound = exact ? 'No allowed schedule on this grid can reduce the largest individual total below ' +
       lowerBound + ' minutes. Rotation meets that bound.' : 'The best possible largest individual total lies between ' +
       lowerBound + ' and ' + rotation.max + ' minutes. Rotation is within ' + gap + ' minutes of the best possible plan.';
-    put('proof', bound + ' We test every fixed start. For rotation we combine weeks, merging identical balances. ' +
+    const pins = result.pins.filter(x => x !== null).length;
+    put('proof', (pins ? 'With ' + pins + ' pinned ' + (pins === 1 ? 'week' : 'weeks') + ' held constant, this bound applies to the remaining choices. ' : '') + bound + ' We test every fixed start. For rotation we combine weeks, merging identical balances. ' +
       'When a large search must be trimmed, we retain a lower bound on the worst individual total of the discarded plans. ' +
       'The guarantee applies only to the largest individual total. Team minutes can increase to protect the busiest person.');
   }
@@ -90,9 +91,13 @@
     put('meta', dateRange + '  ·  ' + duration + ' min  ·  ' +
       (guard ? 'Protected outside ' + guard.start + '–' + guard.end + ' local time' : 'Personal time protection off'));
     ['rotation', 'fixed'].forEach(m => el(m).setAttribute('aria-pressed', String(m === mode)));
+    const count = result.pins.filter(x => x !== null).length;
+    el('committed').hidden = count === 0;
+    put('pinCount', count + (count === 1 ? ' pinned week' : ' pinned weeks') +
+      (mode === 'rotation' ? ' · Included in this export' : ' · Pins apply to rotation only'));
     const header = slots.map((slot, w) =>
       '<th scope="col"><button data-week="' + w + '">' + date(slot.date) + '<small>' +
-      slot.utc + '</small></button></th>').join('');
+      slot.utc + '</small>' + (mode === 'rotation' && result.pins[w] != null ? '<span class="pinMark">PIN</span>' : '') + '</button></th>').join('');
     const rows = people.map((p, i) => {
       const cells = slots.map((slot, w) => {
         const local = slot.locals[i], cost = slot.costs[i];
@@ -116,7 +121,7 @@
   function inspect(w, scroll = false) {
     week = w;
     const { input, dates } = result;
-    starts = Fairhour.week(input, week);
+    starts = session.day(week);
     const head = el('grid').querySelectorAll('thead button');
     for (const row of el('grid').querySelectorAll('tr')) {
       Array.from(row.cells).forEach((cell, index) => cell.classList.toggle('chosen', index === week + 1));
@@ -141,12 +146,31 @@
         '</span><div class="cells" aria-hidden="true">' + strip + '</div></div>';
     }).join('');
     preview(selected().index);
-    if (scroll) el('inspector').scrollIntoView({ block: 'nearest' });
+    if (scroll) el('inspector').scrollIntoView({ block: 'start' });
   }
 
   /** Preview is deliberately separate from the schedule used by both exports. */
   function preview(index) {
     const slot = starts[index], planned = selected().index === index;
+    put('pinNote', '');
+    const pin = result.pins[week];
+    el('pin').disabled = !slot.allowed || index === pin;
+    el('unpin').hidden = pin == null;
+    put('pin', pin == null ? 'Pin & rebalance' : index === pin ? 'Pinned' : 'Move pin');
+    put('testTitle', pin == null ? 'What if this week moves?' : 'Pinned at ' + starts[pin].utc + ' UTC');
+    const description = mode === 'fixed' ? 'Pinning switches to rotation. ' : '';
+    if (slot.allowed) {
+      const trial = session.preview(week, index);
+      let summary = 'Moving only this week changes the highest personal total from ' +
+        result.rotation.max + ' to ' + trial.max + ' min.';
+      if (trial.max === result.rotation.max) summary = 'The largest personal total stays at ' + trial.max + ' min.';
+      if (pin === index) summary = 'Other weeks will rebalance around this commitment.';
+      if (pin === null && result.rotation.slots[week].index === index)
+        summary = 'Pin this slot to protect it when you move other weeks.';
+      put('beforePin', description + summary);
+    } else {
+      put('beforePin', 'Choose an unshaded start to pin this week.');
+    }
     const delta = sum(slot.costs) - sum(selected().costs);
     el('time').value = index;
     el('time').setAttribute('aria-valuetext', slot.utc + ' UTC, ' + (slot.allowed ? 'allowed' : 'excluded'));
@@ -167,6 +191,27 @@
         '</small><small class="' + (slot.costs[i] ? 'warning' : '') + '">' +
         (slot.costs[i] ? slot.costs[i] + ' min outside work' : 'Within work hours') + '</small></article>';
     }).join('');
+  }
+
+  function adjust(operation) {
+    const prior = result.rotation;
+    const index = Number(el('time').value);
+    const before = starts[index].allowed ? session.preview(week, index).max : null;
+    try {
+      result = operation();
+      mode = 'rotation';
+      overview();
+      table();
+      const moves = prior.slots.filter((s, i) => s.index !== result.rotation.slots[i].index).length;
+      const worst = result.rotation.max;
+      const comparison = result.pins[week] === index && before !== null && before > worst ?
+        'Rebalancing reduced the largest total from ' + before + ' to ' + worst + ' min.' :
+        'The largest individual total is ' + worst + ' min.';
+      put('pinNote', moves + (moves === 1 ? ' start changed. ' : ' starts changed. ') +
+        comparison + ' The rotation now costs ' + result.rotation.total + ' team minutes outside work.');
+    } catch (error) {
+      put('pinNote', error.message);
+    }
   }
 
   function download(kind) {
@@ -235,8 +280,8 @@
   }
 
   function solve(q) {
-    const proposal = Fairhour.plan(q);
-    result = proposal;
+    session = new Fairhour.RotationSession(q);
+    result = session.current();
     week = 0;
     mode = 'rotation';
     overview();
@@ -288,6 +333,9 @@
     el('form').onsubmit = apply;
     for (const kind of ['ics', 'csv']) on(kind, () => download(kind));
     for (const m of ['rotation', 'fixed']) on(m, () => { mode = m; table(); });
+    on('pin', () => adjust(() => session.pin(week, Number(el('time').value))));
+    on('unpin', () => adjust(() => session.release(week)));
+    on('clearPins', () => adjust(() => session.clear()));
     on('previous', () => inspect(week - 1));
     on('next', () => inspect(week + 1));
     on('resetTime', () => preview(selected().index));

@@ -295,7 +295,7 @@
     return { lower, suffix, step };
   }
 
-  /** A feasible upper bound before optimization. The best fixed plan is always retained. */
+  /** Retain a feasible upper bound, using a patched schedule if any weeks are pinned. */
   function seed(choices, fixed) {
     let slots = [];
     for (const day of choices) {
@@ -411,6 +411,10 @@
   function plan(request) {
     const model = prepare(request);
     const days = Array.from({ length: model.input.weeks }, (_, w) => buildDay(model, w));
+    return solveDays(model.input, days);
+  }
+
+  function solveDays(input, days) {
     for (const day of days) {
       if (!day.some(slot => slot.allowed)) {
         throw new RangeError('No 30-minute-grid start fits all local guard hours on ' +
@@ -418,8 +422,90 @@
       }
     }
     const fixed = fixedSchedule(days);
-    return { input: model.input, dates: days.map(day => day[0].date),
+    return { input, pins: Array(days.length).fill(null), dates: days.map(day => day[0].date),
       fixed, ...rotate(days, fixed) };
+  }
+
+  /**
+   * Replan a series after one or more dates become commitments.
+   * Cache the 48 local start options on each date. The fixed reference stays
+   * unpinned so an organizer can see the cost of keeping a promised start.
+   * A failed edit leaves the previous set of pins intact.
+   *
+   * @example
+   * const session = new Fairhour.RotationSession(Fairhour.example());
+   * const initial = session.current();
+   * const time = initial.fixed.slots[1].index;
+   * const changed = session.pin(1, time);
+   * const restored = session.release(1);
+   */
+  class RotationSession {
+    #days;
+    #initial;
+    #plan;
+
+    constructor(request) {
+      const model = prepare(request);
+      this.#days = Array.from({ length: model.input.weeks }, (_, w) => buildDay(model, w));
+      this.#initial = solveDays(model.input, this.#days);
+      this.#plan = this.#initial;
+    }
+
+    /** Current report and day arrays are read-only views. */
+    current() { return this.#plan; }
+
+    day(w) {
+      integer(w, 'Week index', 0, this.#days.length - 1);
+      return this.#days[w];
+    }
+
+    #slot(w, index) {
+      integer(index, 'Half-hour index', 0, COUNT - 1);
+      const slot = this.day(w)[index];
+      if (!slot.allowed) throw new RangeError('That start is outside the team’s personal time limits.');
+      return slot;
+    }
+
+    /** Cost if only this week moves. Other dates are held exactly as planned. */
+    preview(w, index) {
+      const replacement = this.#slot(w, index);
+      const trial = this.#plan.rotation.slots.slice();
+      trial[w] = replacement;
+      return measure(trial);
+    }
+
+    /** Confirm a UTC half-hour start and optimize the remaining weeks. */
+    pin(w, index) {
+      this.#slot(w, index);
+      const pins = this.#plan.pins.slice();
+      pins[w] = index;
+      return this.#replan(pins);
+    }
+
+    release(w) {
+      this.day(w);
+      const pins = this.#plan.pins.slice();
+      pins[w] = null;
+      return this.#replan(pins);
+    }
+
+    clear() {
+      this.#plan = this.#initial;
+      return this.current();
+    }
+
+    #replan(pins) {
+      if (pins.every(x => x == null)) return this.clear();
+      const { input, dates, fixed } = this.#initial;
+      const days = this.#days.map((day, w) => pins[w] == null ? day : [day[pins[w]]]);
+      // A fixed baseline may violate a promise. Seed only with valid slots.
+      const patched = slots => measure(slots.map((slot, w) =>
+        pins[w] == null ? slot : this.#days[w][pins[w]]));
+      const references = [fixed, this.#plan.rotation, this.#initial.rotation];
+      const valid = references.map(plan => patched(plan.slots)).sort(compare)[0];
+      this.#plan = { input, dates, fixed, pins, ...rotate(days, valid) };
+      return this.current();
+    }
   }
 
   /** Text rendering of the same comparison for a console or captured sandbox log. */
@@ -445,7 +531,7 @@
     console.log(lines.join('\n'));
   }
 
-  const Fairhour = Object.freeze({ plan, week, example, demo });
+  const Fairhour = Object.freeze({ plan, week, example, demo, RotationSession });
   if (typeof module !== 'undefined' && module) module.exports = Fairhour;
   if (typeof globalThis !== 'undefined') globalThis.Fairhour = Fairhour;
   if (typeof document === 'undefined') demo();

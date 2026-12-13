@@ -84,6 +84,13 @@ sup{font-size:.65rem;font-weight:700}
 .key a{color:var(--ink);font-weight:600}
 .sample,.day{display:inline-block;border-radius:4px;padding:0 3px;vertical-align:middle;background:#e3e7de;font:600 .76rem/1.6 var(--mono);margin-left:10px}
 .sample{width:19px;height:15px;margin:0;background:var(--faint);border-left:4px solid var(--accent)}
+#committed{margin:14px 0;padding:12px 18px;background:#eeefcb;border-radius:12px}
+#impact{margin-top:22px;padding:16px 20px;background:#eff3e7;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+#impact h3{margin:0;font-size:1rem}
+#impact p,#pinNote{font-size:.9rem;color:#415c52;line-height:1.5}
+#pinNote:not(:empty){margin-top:14px}
+.pinActions{display:flex;gap:14px;flex-wrap:wrap}
+.pinMark{font:600 .67rem var(--mono);border-radius:5px;padding:1px 4px;background:var(--lime);color:var(--ink)}
 #exported{font-size:.85rem;display:block}
 #inspector{margin-top:40px;scroll-margin-top:24px}
 #browse button{font-size:1.14rem;padding:1px 12px}

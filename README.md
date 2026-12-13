@@ -21,7 +21,7 @@ Consider six 30-minute calls from March 9 to April 13, 2027. San Francisco switc
 San Francisco saves 90 minutes, while London takes on an extra 30. Warsaw's total stays the same. This example uses illustrative preferences and real time zone rules. No employee data was collected.
 
 1. Switch between **Rotation** and **Fixed UTC**. The table shows each person's local start time under the UTC date.
-2. Select March 16. Move the preview slider to see why a 16:00 UTC start is possible this week. Previewing a time leaves the exported plan intact.
+2. Select March 16. Move the preview slider to see why a 16:00 UTC start is possible this week. Preview 15:00 UTC. Moving just that week raises the largest personal total to 120 minutes. Choose **Pin & rebalance**. The planner honors this commitment and moves March 30 to 16:00 UTC. The largest individual total returns to 90 minutes, while the team total rises to 240 minutes. Release the pin to return to the original plan.
 3. Under **Edit team**, change the dates, zones, work hours or personal limits. Try adding Singapore to see how the planner handles incompatible limits.
 4. Review the trade-offs with the team. **Save calendar** exports separate UTC events without attendees. **CSV** includes names, zones, local times, offsets and minutes outside work.
 
@@ -30,6 +30,7 @@ San Francisco saves 90 minutes, while London takes on an extra 30. Warsaw's tota
 - The planner uses the browser's time zone database. It converts every elapsed minute on the candidate horizon, then uses prefix sums to count minutes outside each local window. This handles repeated and skipped clock hours.
 - Starts are on a 30-minute grid on each requested UTC date. Any meeting minute outside a hard limit excludes the entire start. Every common fixed UTC start is evaluated.
 - For rotation, the solver minimizes the largest individual total, then the team sum, then the sum of squared individual totals. It removes dominated weekly cost vectors and merges identical cumulative balances.
+- A pinned week restricts its set of feasible starts to a single choice before the optimizer runs. The fixed reference stays unchanged. The initial feasible rotation always respects all commitments, including a costly slot the unconstrained search would discard. The preview slider keeps other weeks fixed until a pin is confirmed.
 - Large searches may discard states. The solver preserves a lower bound on their best possible worst-person cost. A zero gap proves optimality for the largest individual total on this grid. The secondary objectives carry no such promise after trimming.
 - The browser example has a separate exhaustive test over feasible weekly cost vectors. The engine's console example uses a different team to exercise half-hour offsets.
 
@@ -43,6 +44,19 @@ With Node.js 24 and full ICU data, run the text demo and tests without installin
 node src/engine.js
 node --test tests/*.cjs
 ```
+
+### Explore a commitment in Node.js
+
+```js
+const { RotationSession, example } = require('./src/engine.js')
+const schedule = new RotationSession(example())
+const bestFixed = schedule.current().fixed.slots[1]
+console.log(schedule.preview(1, bestFixed.index).max)
+console.log(schedule.pin(1, bestFixed.index).rotation.max)
+console.log(schedule.clear().rotation.totals)
+```
+
+Use zero-based week and half-hour indices. The session caches every local time conversion so further edits only repeat the combinatorial search. Treat the returned views as read-only.
 
 ## Limits and attribution
 
