@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="See who gives up time for a recurring call. Compare a fixed UTC slot to a weekly rotation and take a private calendar home.">
+<title>Fairhour — A fairer time for a recurring meeting</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script defer src="src/engine.js"></script>
+<script defer src="src/export.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header class="bound">
+  <div class="brand"><img width="34" height="34" src="mark.svg" alt="">Fairhour</div>
+  <nav>
+    <button class="link" id="method">How it works</button>
+    <button class="dark" id="edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/></svg>Edit team</button>
+  </nav>
+</header>
+<main class="bound">
+  <noscript>Enable JavaScript to compare weekly schedules. Everything runs in your browser.</noscript>
+  <p role="alert" id="startup" hidden></p>
+  <div id="results" hidden>
+    <section class="compare" aria-label="What changes when the start time rotates">
+      <div class="insight">
+        <svg id="dial" viewBox="-180 -180 360 360" aria-hidden="true"></svg>
+        <div class="sup" id="eyebrow"></div>
+        <h1>Share the<br><i>off-hours.</i></h1>
+        <div id="metric"></div>
+        <div id="verdict"></div>
+      </div>
+      <div class="comparison">
+        <h2>Time outside work</h2>
+        <div class="line">
+          <div class="legend"><span class="dot fixed"></span>Fixed UTC <span class="dot rotation"></span>Rotation</div>
+          <span class="muted">Minutes per person</span>
+        </div>
+        <div id="bars"></div>
+        <p id="trade"></p>
+        <div class="sum"><span id="total"></span><button class="link" id="certainty"></button></div>
+      </div>
+    </section>
+    <section id="schedule" aria-label="Compare schedules">
+      <div class="heading">
+        <h2>Weekly plan</h2>
+        <div class="switch" role="group" aria-label="Schedule for display and export">
+          <button id="rotation" aria-pressed="true">Rotation</button><button id="fixed" aria-pressed="false">Fixed UTC</button>
+        </div>
+        <div class="downloads">
+          <button class="link" id="csv">CSV <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4"/></svg></button>
+          <button class="outline" id="ics"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4m8-4v4M12 13v5m-2-2 2 2 2-2"/></svg>Save calendar</button>
+        </div>
+      </div>
+      <div class="meta" id="meta"></div>
+      <div id="grid" tabindex="0" role="region" aria-label="Local start times by week. Scroll for more weeks."></div>
+      <div class="key line">
+        <span><span class="sample"></span> Outside work <span class="day">+1</span> Next day <span class="day">−1</span> Previous day</span>
+        <a href="#inspector">Explore a week <span aria-hidden="true">↓</span></a>
+      </div>
+      <span id="exported" role="status"></span>
+    </section>
+    <section id="inspector" aria-label="Inspect other start times">
+      <div class="heading">
+        <h2 id="weekTitle"></h2>
+        <div class="switch" id="browse">
+          <button id="previous" aria-label="Previous week">←</button><button id="next" aria-label="Next week">→</button>
+        </div>
+        <button class="link" id="resetTime">Back to plan</button>
+      </div>
+      <p class="meta">Drag the time marker to try another start. Your schedule and exports stay unchanged.</p>
+      <div class="explore">
+        <div class="line">
+          <strong id="trial"></strong>
+          <span id="penalty" role="status"></span>
+        </div>
+        <div id="bands"></div>
+        <div class="stripe scale">
+          <span>UTC start</span>
+          <div><input id="time" type="range" min="0" max="47" step="1" aria-label="Preview UTC start"><div id="ticks"></div></div>
+        </div>
+        <div class="legend key"><span class="dot inside"></span>Within work <span class="dot outside"></span>Outside work <span class="dot blocked"></span>Excluded for team</div>
+        <div id="details"></div>
+      </div>
+    </section>
+    <footer>
+      <span>Calculated on this device. No account or calendar access.</span>
+      <a href="https://github.com/lyjlcbhtq/fairhour" rel="noreferrer">Source &amp; tests ↗</a>
+    </footer>
+  </div>
+</main>
+<dialog id="editor" aria-labelledby="editTitle">
+  <form id="form">
+    <div class="dialoghead"><h2 id="editTitle">Plan a series</h2><button type="button" class="close" aria-label="Close editor">×</button></div>
+    <div class="fields">
+      <label>First date in UTC<input type="date" name="date" required min="2000-01-01" max="2099-12-31"></label>
+      <label>Weeks<input type="number" name="weeks" min="1" max="12" required></label>
+      <label>Minutes per call<input type="number" name="duration" min="1" max="180" required></label>
+    </div>
+    <div class="guard"><label><input type="checkbox" id="guard">Protect personal time</label>
+      <label>Earliest <input type="time" id="early" required></label>
+      <label>Finish by <input type="time" id="late" required></label>
+    </div>
+    <p>These limits apply in each person’s local time. Work hours below are preferences, repeated daily including weekends.</p>
+    <div class="line"><h3>Team</h3><button class="link" id="add" type="button">+ Add person</button></div>
+    <datalist id="zones"></datalist><div id="people"></div>
+    <p id="error" role="alert" hidden></p>
+    <div class="line actions"><button id="example" class="link" type="button">Load example</button><button id="apply" class="dark" type="submit">Calculate plan →</button></div>
+  </form>
+</dialog>
+<dialog id="explain" aria-labelledby="whyTitle">
+  <div class="dialoghead"><h2 id="whyTitle">How it works</h2><button type="button" class="close" aria-label="Close explanation">×</button></div>
+  <h3>Count minutes, not time zones</h3>
+  <p>For each weekly UTC date we test all 48 half-hour starts. The browser converts every elapsed meeting minute to each person’s local time, including clock changes. With protection on, a meeting must fit inside everyone’s hard limits.</p>
+  <h3>Who gives up the most time?</h3>
+  <p>We add up each person’s minutes outside work over the whole series. We minimize the largest of those totals, then the team sum, then the sum of squared totals. Fixed UTC keeps one universal start time. Rotation can move the call each week.</p>
+  <h3>How good is this plan?</h3>
+  <p id="proof"></p>
+  <h3>Before you send an invite</h3>
+  <p>A minute at night counts the same as a minute after work. Review the local dates and ask your team. The planner does not check availability or holidays. Each calendar export contains separate events without attendees. The CSV includes names, zones and meeting times.</p>
+</dialog>
+</body>
+</html>
